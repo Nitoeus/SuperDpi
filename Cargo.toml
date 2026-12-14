@@ -1,0 +1,25 @@
+[package]
+name = "superdpi"
+version = "0.1.0"
+edition = "2021"
+description = "Yalnızca Discord trafiği için DPI/DNS engeli aşma aracı (Windows, WinDivert)"
+authors = ["Nitoeus"]
+license = "GPL-3.0"
+readme = "README.md"
+keywords = ["dpi", "discord", "windivert", "censorship", "turkey"]
+categories = ["network-programming"]
+
+[dependencies]
+ureq = { version = "2", default-features = false, features = ["tls"] }
+base64 = "0.22"
+rand = "0.8"
+eframe = { version = "0.38.0", default-features = false, features = ["default_fonts", "glow"] }
+
+[build-dependencies]
+embed-manifest = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+# Taşma sessizce sarmasın, panik → paket olduğu gibi gönderilir (engine::recv_loop).
+overflow-checks = true

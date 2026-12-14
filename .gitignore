@@ -1,0 +1,22 @@
+# Rust / Cargo
+/target/
+
+# Build & release artifacts
+/dist/
+/releases/
+
+# Runtime config & logs
+superdpi.cfg
+superdpi.log
+*.log
+.env
+.env.*
+
+# IDE / OS / AI tools
+.vscode/
+.idea/
+.claude/
+.superpowers/
+.DS_Store
+Thumbs.db
+desktop.ini
