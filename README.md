@@ -2,7 +2,7 @@
   <h1>SuperDpi</h1>
   <p>Türkiye'de Discord'a tek tıkla erişim — internetinin geri kalanına dokunmadan (Windows, WinDivert).</p>
   <p>
-    <a href="https://github.com/Nitoeus/Superdpi/releases/latest"><strong>Releases</strong></a> ·
+    <a href="https://github.com/Nitoeus/SuperDpi/releases/latest"><strong>Releases</strong></a> ·
     <a href="LICENSE">GPL-3.0 License</a>
   </p>
 </div>
@@ -18,7 +18,7 @@ VPN değildir; yalnızca Discord alan adlarının DNS sorgularını DoH (`1.1.1.
 
 ## Kullanım
 
-1. [Releases](https://github.com/Nitoeus/Superdpi/releases/latest) sayfasından `SuperDpi-*-win64.zip` dosyasını indirip klasöre çıkarın.
+1. [Releases](https://github.com/Nitoeus/SuperDpi/releases/latest) sayfasından `SuperDpi-*-win64.zip` dosyasını indirip klasöre çıkarın.
 2. Discord'u sistem tepsisinden tamamen kapatın.
 3. `superdpi.exe` dosyasını yönetici olarak çalıştırın (`WinDivert.dll` ve `WinDivert64.sys` aynı klasörde olmalı).
 4. **Çalışıyor** durumunu görünce Discord'u açın.
