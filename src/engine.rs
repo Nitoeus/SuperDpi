@@ -119,7 +119,7 @@ impl Engine {
         let hv = open(F_VOICE)?;
         let ht = open(&tls::tls_filter(&[]))?;
         let handles = vec![hd.clone(), hq.clone(), hv.clone()];
-        let _ = std::process::Command::new("ipconfig").arg("/flushdns").output();
+        superdpi::sysdns::flush_cache();
 
         let mut threads = Vec::new();
 

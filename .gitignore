@@ -2,11 +2,11 @@
 /target/
 
 # Build & release artifacts
-/dist/
 /releases/
 
 # Runtime config & logs
 superdpi.cfg
+superdpi-dns.txt
 superdpi.log
 *.log
 .env
