@@ -12,11 +12,9 @@ superdpi.log
 .env
 .env.*
 
-# IDE / OS / AI tools
+# IDE / OS
 .vscode/
 .idea/
-.claude/
-.superpowers/
 .DS_Store
 Thumbs.db
 desktop.ini

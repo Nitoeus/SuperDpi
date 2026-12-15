@@ -1,6 +1,6 @@
 [package]
 name = "superdpi"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "Yalnızca Discord trafiği için DPI/DNS engeli aşma aracı (Windows, WinDivert)"
 authors = ["Nitoeus"]
@@ -20,6 +20,7 @@ sha2 = "0.10"
 
 [build-dependencies]
 embed-manifest = "1"
+winresource = "0.1"
 
 [profile.release]
 opt-level = 3

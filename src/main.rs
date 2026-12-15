@@ -17,13 +17,17 @@ use superdpi::update::{self, Version};
 use superdpi::{autostart, profile};
 use tray::{Instance, Requests, Tray};
 
-const BLURPLE: egui::Color32 = egui::Color32::from_rgb(88, 101, 242);
+const ACCENT: egui::Color32 = egui::Color32::from_rgb(226, 92, 8);
 const GREEN: egui::Color32 = egui::Color32::from_rgb(67, 181, 129);
 const RED: egui::Color32 = egui::Color32::from_rgb(237, 66, 69);
 const MUTED: egui::Color32 = egui::Color32::from_rgb(148, 155, 164);
 const CARD: egui::Color32 = egui::Color32::from_rgb(43, 45, 49);
 const BG: egui::Color32 = egui::Color32::from_rgb(30, 31, 34);
 const MAX_LOG: usize = 300;
+
+fn app_icon() -> egui::IconData {
+    eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).expect("gömülü simge")
+}
 
 /// Doğrulanmış kurulum dosyası; uygulama tamamen kapandıktan sonra `main` çalıştırır.
 type PendingSetup = Arc<Mutex<Option<PathBuf>>>;
@@ -57,6 +61,7 @@ struct App {
     update: Arc<Mutex<Update>>,
     update_notified: bool,
     setup: PendingSetup,
+    logo: egui::TextureHandle,
     /// İlk kare çizildikten sonra tepsiye in (`--tray`).
     hide_after_first_frame: bool,
 }
@@ -92,7 +97,7 @@ impl App {
         let mut visuals = egui::Visuals::dark();
         visuals.panel_fill = BG;
         visuals.window_fill = BG;
-        visuals.selection.bg_fill = BLURPLE;
+        visuals.selection.bg_fill = ACCENT;
         visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
         visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
         visuals.widgets.active.corner_radius = egui::CornerRadius::same(6);
@@ -129,6 +134,12 @@ impl App {
             update: Arc::new(Mutex::new(Update::None)),
             update_notified: false,
             setup,
+            logo: {
+                let i = app_icon();
+                let img = egui::ColorImage::from_rgba_unmultiplied([i.width as usize, i.height as usize], &i.rgba);
+                let opts = egui::TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear));
+                cc.egui_ctx.load_texture("logo", img, opts)
+            },
             hide_after_first_frame: false,
         };
         if autostart && !start_in_tray {
@@ -323,6 +334,7 @@ impl eframe::App for App {
         let running = self.engine.is_some();
         if let Some(t) = &mut self.tray {
             t.set_running(running);
+            t.tick();
         }
         if self.hidden && !self.update_notified {
             if let (Update::Available(v), Some(t)) = (&*self.update.lock().unwrap(), &self.tray) {
@@ -367,6 +379,7 @@ impl eframe::App for App {
             .frame(egui::Frame::new().fill(BG).inner_margin(18))
             .show(root, |ui| {
                 ui.horizontal(|ui| {
+                    ui.add(egui::Image::new(&self.logo).fit_to_exact_size(egui::vec2(34.0, 34.0)));
                     ui.label(egui::RichText::new("SuperDpi").size(26.0).strong().color(egui::Color32::WHITE));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let (color, text) = match (running, &self.error) {
@@ -384,7 +397,7 @@ impl eframe::App for App {
 
                 self.update_banner(ui);
 
-                let (label, fill) = if running { ("Durdur", RED) } else { ("Başlat", BLURPLE) };
+                let (label, fill) = if running { ("Durdur", RED) } else { ("Başlat", ACCENT) };
                 let btn = egui::Button::new(egui::RichText::new(label).size(18.0).strong().color(egui::Color32::WHITE))
                     .fill(fill)
                     .corner_radius(8)
@@ -511,6 +524,7 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("SuperDpi")
+            .with_icon(app_icon())
             .with_inner_size([440.0, 690.0])
             .with_min_inner_size([380.0, 590.0]),
         ..Default::default()

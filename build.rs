@@ -3,6 +3,16 @@ use std::path::PathBuf;
 fn main() {
     println!("cargo:rerun-if-changed=vendor");
     println!("cargo:rerun-if-env-changed=SUPERDPI_NO_ADMIN");
+    println!("cargo:rerun-if-changed=assets/icon.ico");
+    if std::env::var("CARGO_CFG_WINDOWS").is_ok() {
+        // Açıklama, Windows bildirimlerinde ve Görev Yöneticisi'nde uygulama adı olarak görünür.
+        winresource::WindowsResource::new()
+            .set_icon("assets/icon.ico")
+            .set("FileDescription", "SuperDpi")
+            .set("ProductName", "SuperDpi")
+            .compile()
+            .expect("simge gömülemedi");
+    }
     // SUPERDPI_NO_ADMIN: arayüzü yönetici olmadan denemek için (motor başlamaz).
     if std::env::var("CARGO_CFG_WINDOWS").is_ok() && std::env::var("SUPERDPI_NO_ADMIN").is_err() {
         use embed_manifest::manifest::ExecutionLevel;

@@ -16,6 +16,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      # Uygulama içi güncelleme dosya adını etiketten kurar; numaralar aynı olmalı.
+      - name: Check tag matches version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: grep -qxE "version = \"${GITHUB_REF_NAME#v}\"\s*" Cargo.toml
       - name: Test
         run: cargo test --lib
       - name: Build

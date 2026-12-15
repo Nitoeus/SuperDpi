@@ -3,11 +3,16 @@
 use eframe::egui;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 use superdpi::sysdns::wide;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
+use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, HANDLE};
 use windows_sys::Win32::UI::Shell::{Shell_NotifyIconW, NIF_INFO, NIIF_INFO, NIM_MODIFY, NOTIFYICONDATAW};
+use windows_sys::Win32::System::Registry::{
+    RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW, HKEY_CURRENT_USER, KEY_READ, REG_DWORD,
+    RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
+};
 use windows_sys::Win32::System::Threading::{CreateEventW, SetEvent, WaitForSingleObject, INFINITE};
 
 /// Başka iş parçacıklarından gelen istekler; `App::logic` okur.
@@ -20,20 +25,62 @@ pub struct Requests {
 pub struct Tray {
     icon: TrayIcon,
     running: bool,
+    promote_at: Option<Instant>,
 }
 
-fn circle(running: bool) -> Icon {
-    const N: i32 = 32;
-    let [r, g, b] = if running { [67, 181, 129] } else { [148, 155, 164] };
-    let mut px = Vec::with_capacity((N * N * 4) as usize);
-    for y in 0..N {
-        for x in 0..N {
-            let (dx, dy) = (2 * x + 1 - N, 2 * y + 1 - N);
-            let inside = dx * dx + dy * dy <= (N - 2) * (N - 2);
-            px.extend_from_slice(&[r, g, b, if inside { 255 } else { 0 }]);
+fn icon(running: bool) -> Icon {
+    let png: &[u8] =
+        if running { include_bytes!("../assets/tray-on.png") } else { include_bytes!("../assets/tray-off.png") };
+    let i = eframe::icon_data::from_png_bytes(png).expect("gömülü simge");
+    Icon::from_rgba(i.rgba, i.width, i.height).expect("geçerli simge boyutu")
+}
+
+/// Windows 11 yeni tepsi simgelerini `^` menüsüne gizler. Kullanıcı bu simge için henüz seçim
+/// yapmadıysa (`IsPromoted` yok) görev çubuğunda gösterilsin; yaptıysa dokunma.
+/// Kayıt, simge eklendikten kısa süre sonra Explorer tarafından oluşturulur.
+/// Dönüş: değer yazıldıysa true.
+fn promote() -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let exe = exe.to_string_lossy().to_lowercase();
+    let root = wide(r"Control Panel\NotifyIconSettings");
+    let mut written = false;
+    unsafe {
+        let mut key = std::ptr::null_mut();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, root.as_ptr(), 0, KEY_READ, &mut key) != 0 {
+            return false; // Windows 10: bu ayar yok.
         }
+        for i in 0.. {
+            let mut name = [0u16; 256];
+            let mut len = name.len() as u32;
+            let null: *mut u8 = std::ptr::null_mut();
+            if RegEnumKeyExW(key, i, name.as_mut_ptr(), &mut len, null.cast(), null.cast(), null.cast(), null.cast()) != 0 {
+                break;
+            }
+            let mut path = [0u16; 1024];
+            let mut size = std::mem::size_of_val(&path) as u32;
+            let value = wide("ExecutablePath");
+            let r = RegGetValueW(key, name.as_ptr(), value.as_ptr(), RRF_RT_REG_SZ, null.cast(), path.as_mut_ptr().cast(), &mut size);
+            if r != 0 || !same_exe(String::from_utf16_lossy(&path[..size as usize / 2]).trim_end_matches('\0'), &exe) {
+                continue;
+            }
+            let value = wide("IsPromoted");
+            if RegGetValueW(key, name.as_ptr(), value.as_ptr(), RRF_RT_REG_DWORD, null.cast(), null.cast(), null.cast()) == ERROR_FILE_NOT_FOUND {
+                let on = 1u32;
+                written |= RegSetKeyValueW(key, name.as_ptr(), value.as_ptr(), REG_DWORD, (&on as *const u32).cast(), 4) == 0;
+            }
+        }
+        RegCloseKey(key);
     }
-    Icon::from_rgba(px, N as u32, N as u32).expect("geçerli simge boyutu")
+    written
+}
+
+/// Explorer `C:\Program Files` gibi klasörleri `{GUID}` olarak yazar; kalan kısım karşılaştırılır.
+fn same_exe(stored: &str, exe_lower: &str) -> bool {
+    let s = stored.to_lowercase();
+    match s.strip_prefix('{').and_then(|r| r.split_once('}')) {
+        Some((_, rest)) => !rest.is_empty() && exe_lower.ends_with(rest),
+        None => s == exe_lower,
+    }
 }
 
 fn tooltip(running: bool) -> &'static str {
@@ -50,7 +97,7 @@ impl Tray {
         let icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
-            .with_icon(circle(false))
+            .with_icon(icon(false))
             .with_tooltip(tooltip(false))
             .build()
             .map_err(|e| e.to_string())?;
@@ -68,14 +115,14 @@ impl Tray {
                 c.request_repaint();
             }
         }));
-        Ok(Tray { icon, running: false })
+        Ok(Tray { icon, running: false, promote_at: Some(Instant::now() + Duration::from_secs(2)) })
     }
 
     /// Windows 11 yeni simgeleri `^` menüsüne gizler; uygulama kapandı sanılmasın.
     pub fn notify_hidden(&self) {
         self.notify(
             "SuperDpi arka planda çalışıyor",
-            "Simge saatin yanındaki ^ menüsünde. Açmak için tıklayın, çıkmak için sağ tıklayın.",
+            "Simge saatin yanında (yoksa ^ menüsünde). Açmak için tıklayın, çıkmak için sağ tıklayın.",
         );
     }
 
@@ -103,10 +150,22 @@ impl Tray {
         }
     }
 
+    /// Her karede çağrılır; simge kaydı oluşunca bir kez çalışır.
+    pub fn tick(&mut self) {
+        if self.promote_at.is_some_and(|t| Instant::now() >= t) {
+            self.promote_at = None;
+            if promote() {
+                // Explorer ayarı simge yeniden eklenince okur.
+                let _ = self.icon.set_visible(false);
+                let _ = self.icon.set_visible(true);
+            }
+        }
+    }
+
     pub fn set_running(&mut self, running: bool) {
         if running != self.running {
             self.running = running;
-            let _ = self.icon.set_icon(Some(circle(running)));
+            let _ = self.icon.set_icon(Some(icon(running)));
             let _ = self.icon.set_tooltip(Some(tooltip(running)));
         }
     }

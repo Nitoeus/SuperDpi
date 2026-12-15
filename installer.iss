@@ -15,6 +15,9 @@ PrivilegesRequired=admin
 DisableProgramGroupPage=yes
 OutputDir=releases
 OutputBaseFilename=SuperDpi-{#AppVersion}-Setup
+SetupIconFile=assets\icon.ico
+; Güncellemede kısayol simgesi önbellekte eski kalmasın.
+ChangesAssociations=yes
 UninstallDisplayIcon={app}\superdpi.exe
 Compression=lzma2
 SolidCompression=yes
